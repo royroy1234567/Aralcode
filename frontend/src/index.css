@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+:root {
+  /* Greens-9 Brand Palette */
+  --green-1: #f7fcf5;
+  --green-2: #e5f5e0;
+  --green-3: #c7e9c0;
+  --green-4: #a1d99b;
+  --green-5: #74c476;
+  --green-6: #41ab5d;
+  --green-7: #238b45;
+  --green-8: #006d2c;
+  --green-9: #00441b;
+
+  /* Brand Gold Accent (from Aralcade logo) */
+  --arcade-gold: #ffb020;
+  --arcade-gold-hover: #f2a20c;
+
+  /* Neutral UI Palette */
+  --ink-primary: #292929;
+  --ink-secondary: #777777;
+  --ink-muted: #999999;
+  --surface-subtle: #f4f5f4;
+  --border-subtle: #e8e8e8;
+  --disabled: #bdbdbd;
+
+  /* Semantic Status Colors */
+  --status-success: #238b45;
+  --status-warning: #d97706;
+  --status-error: #dc2626;
+  --status-error-soft: #fef2f2;
+}
+
+[data-theme='dark'] {
+  --green-1: #0f1713;
+  --green-2: #192a20;
+  --green-3: #244030;
+  --green-4: #3a6b4e;
+  --ink-primary: #f1f5f2;
+  --ink-secondary: #a8b5ad;
+  --ink-muted: #7a8a80;
+  --surface-subtle: #18231c;
+  --border-subtle: #26372c;
+  --disabled: #55665c;
+  --status-error-soft: #2c1618;
+}
+
+[data-theme='dark'] .bg-white,
+[data-theme='dark'] .bg-white\/95,
+[data-theme='dark'] .bg-white\/90 {
+  background-color: #16211a;
+}
+
+[data-theme='dark'] .shadow-soft {
+  box-shadow: 0 3px 14px -2px rgba(0, 0, 0, 0.35), 0 1px 3px -1px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme='dark'] .shadow-elevated {
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.35);
+}
+
+@theme {
+  --color-green-1: #f7fcf5;
+  --color-green-2: #e5f5e0;
+  --color-green-3: #c7e9c0;
+  --color-green-4: #a1d99b;
+  --color-green-5: #74c476;
+  --color-green-6: #41ab5d;
+  --color-green-7: #238b45;
+  --color-green-8: #006d2c;
+  --color-green-9: #00441b;
+
+  --color-arcade-gold: #ffb020;
+  --color-arcade-gold-hover: #f2a20c;
+
+  --color-ink-primary: #292929;
+  --color-ink-secondary: #777777;
+  --color-ink-muted: #999999;
+  --color-surface-subtle: #f4f5f4;
+  --color-border-subtle: #e8e8e8;
+  --color-disabled: #bdbdbd;
+
+  --color-status-success: #238b45;
+  --color-status-warning: #d97706;
+  --color-status-error: #dc2626;
+  --color-status-error-soft: #fef2f2;
+
+  --font-sans: "Nunito", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--green-1);
+    color: var(--ink-primary);
+    font-family: "Nunito", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.shadow-soft {
+  box-shadow: 0 3px 14px -2px rgba(41, 41, 41, 0.06), 0 1px 3px -1px rgba(41, 41, 41, 0.04);
+}
+
+.shadow-elevated {
+  box-shadow: 0 12px 28px -6px rgba(41, 41, 41, 0.16), 0 4px 10px -2px rgba(41, 41, 41, 0.06);
+}
+
+.shadow-fab {
+  box-shadow: 0 10px 22px -4px rgba(35, 139, 69, 0.34), 0 4px 10px -2px rgba(41, 41, 41, 0.1);
+}
+
+@keyframes aralcade-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-aralcade-float {
+  animation: aralcade-float 2.4s ease-in-out infinite;
+}

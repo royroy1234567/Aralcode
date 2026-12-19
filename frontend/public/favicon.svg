@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+  <defs>
+    <clipPath id="aralcade-book">
+      <rect x="12" y="8" width="92" height="114" rx="12" />
+    </clipPath>
+  </defs>
+  <rect x="18" y="14" width="92" height="120" rx="12" fill="#f7fcf5" stroke="#74c476" stroke-width="1.5" />
+  <path d="M30 127H98M30 130.5H98" stroke="#a1d99b" stroke-width="1.4" stroke-linecap="round" opacity=".9" />
+  <path d="M107 28V112M109.5 30V110" stroke="#a1d99b" stroke-width="1.2" stroke-linecap="round" opacity=".9" />
+  <rect x="12" y="8" width="92" height="114" rx="12" fill="#1f8040" />
+  <g clip-path="url(#aralcade-book)">
+    <rect x="12" y="8" width="20" height="114" fill="#00441b" />
+  </g>
+  <path d="M35 14V116" stroke="#00441b" stroke-width="2" stroke-linecap="round" opacity=".55" />
+  <path d="M80 8V40L88 33L96 40V8Z" fill="#FF5C8A" />
+  <g transform="translate(68 62.3) scale(.74)">
+    <path d="M-24-12H24Q34-12 36-2L40 14Q42 22 34 22Q28 22 24 16L20 12H-20L-24 16Q-28 22-34 22Q-42 22-40 14L-36-2Q-34-12-24-12Z" fill="#FFB020" />
+    <rect x="-26" y="-3" width="12" height="4" rx="2" fill="#00441b" />
+    <rect x="-22" y="-7" width="4" height="12" rx="2" fill="#00441b" />
+    <circle cx="18" cy="-5" r="3" fill="#00441b" />
+    <circle cx="25" cy="2" r="3" fill="#00441b" />
+  </g>
+</svg>
