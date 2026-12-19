@@ -1,4 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from './lib/supabase';
+import { signOutCurrentUser } from './services/authService';
+import {
+  deleteScheduleInSupabase,
+  fetchUserSchedules,
+  fetchUserStudyActivity,
+  recordStudySessionInSupabase,
+  saveScheduleInSupabase,
+  updateScheduleStatusInSupabase,
+} from './services/activityScheduleService';
+import {
+  addCardsToDeckInSupabase,
+  createDeckWithCardsInSupabase,
+  fetchUserDecksWithCards,
+  touchDeckLastStudiedInSupabase,
+  updateCardInSupabase,
+} from './services/deckService';
+import {
+  fetchProfileAndSettings,
+  upsertProfileInSupabase,
+  upsertSettingsInSupabase,
+} from './services/profileService';
+import {
+  awardSessionCoinsInSupabase,
+  fetchUserWalletFromSupabase,
+  unlockGameInSupabase,
+} from './services/walletService';
 import type {
   AppNotification,
   DeckSortOption,
@@ -44,6 +72,7 @@ import { AllCardsPage } from './pages/AllCardsPage';
 import { DeckHubPage } from './pages/DeckHubPage';
 import { DecksPage } from './pages/DecksPage';
 import { HomePage } from './pages/HomePage';
+import { LandingPage } from './pages/LandingPage';
 import { LearnPage } from './pages/LearnPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -52,12 +81,13 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-type AuthView = 'onboarding' | 'login' | 'register' | 'app';
+type AuthView = 'landing' | 'onboarding' | 'login' | 'register' | 'app';
 
 export function App() {
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(false);
   const [initialProgress, setInitialProgress] = useState(25);
-  const [authView, setAuthView] = useState<AuthView>('onboarding');
+  const [authView, setAuthView] = useState<AuthView>('landing');
+  const [authUser, setAuthUser] = useState<User | null>(null);
   const [onboardingStartStep, setOnboardingStartStep] = useState(0);
   const [stats, setStats] = useState<StudyStatsData>(INITIAL_STUDY_STATS);
   const [decks, setDecks] = useState<StudyDeck[]>(INITIAL_DECKS);
@@ -102,6 +132,80 @@ export function App() {
   }, [isInitialLoading]);
 
   useEffect(() => {
+    if (!supabase) return;
+    let isMounted = true;
+
+    const hydrateSignedInUser = async (user: User) => {
+      const [hydrated, decksResult, activityResult, schedulesResult, walletResult] =
+        await Promise.all([
+          fetchProfileAndSettings(user),
+          fetchUserDecksWithCards(user.id),
+          fetchUserStudyActivity(user.id),
+          fetchUserSchedules(user.id),
+          fetchUserWalletFromSupabase(user.id),
+        ]);
+      if (!isMounted) return;
+
+      if (hydrated) {
+        const todayKey = toDateKey(new Date());
+        const todayReviewed = !activityResult.error
+          ? (activityResult.activityByDate[todayKey]?.cardsReviewed ?? 0)
+          : 0;
+
+        setStats((prev) => ({
+          ...prev,
+          userName: hydrated.displayName,
+          dailyGoalCompleted: !activityResult.error ? todayReviewed : prev.dailyGoalCompleted,
+          activeDeckId:
+            !decksResult.error && decksResult.decks.length > 0
+              ? decksResult.decks[0].id
+              : prev.activeDeckId,
+        }));
+        setAppSettings(hydrated.settings);
+        saveAppSettings(hydrated.displayName, hydrated.settings);
+      }
+
+      if (!decksResult.error) {
+        setDecks(decksResult.decks);
+      }
+      if (!activityResult.error) {
+        setActivityByDate(activityResult.activityByDate);
+      }
+      if (!schedulesResult.error) {
+        setSchedules(schedulesResult.schedules);
+      }
+      if (!walletResult.error && walletResult.wallet) {
+        setWallet(walletResult.wallet);
+      }
+
+      setAuthView('app');
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!isMounted) return;
+      const user = data.session?.user ?? null;
+      setAuthUser(user);
+      if (user) {
+        void hydrateSignedInUser(user);
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMounted) return;
+      const user = session?.user ?? null;
+      setAuthUser(user);
+      if (user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        void hydrateSignedInUser(user);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
     applyThemeToDocument(appSettings.theme);
     if (appSettings.theme !== 'system') return;
 
@@ -143,6 +247,9 @@ export function App() {
     setSelectedDeckId(deckId);
     setDeckTab('review');
     setStats((prev) => ({ ...prev, activeDeckId: deckId }));
+    if (authUser) {
+      void touchDeckLastStudiedInSupabase(authUser.id, deckId);
+    }
   };
 
   const handleBackFromDeck = () => {
@@ -150,14 +257,31 @@ export function App() {
   };
 
   const handleCreateDeck = (newDeck: StudyDeck) => {
+    const tempId = newDeck.id;
     setDecks((prev) => [newDeck, ...prev]);
-    setSelectedDeckId(newDeck.id);
+    setSelectedDeckId(tempId);
     setDeckTab('all');
-    setStats((prev) => ({ ...prev, activeDeckId: newDeck.id }));
+    setStats((prev) => ({ ...prev, activeDeckId: tempId }));
+
+    if (authUser) {
+      void createDeckWithCardsInSupabase(authUser.id, newDeck).then(({ deck, error }) => {
+        if (error || !deck) {
+          if (error) showToast('error', `Could not sync deck: ${error}`);
+          return;
+        }
+        setDecks((prev) => prev.map((d) => (d.id === tempId ? deck : d)));
+        setSelectedDeckId((curr) => (curr === tempId ? deck.id : curr));
+        setStats((prev) =>
+          prev.activeDeckId === tempId ? { ...prev, activeDeckId: deck.id } : prev,
+        );
+      });
+    }
   };
 
   const handleAddCardsToDeck = (deckId: string, newCards: Flashcard[]) => {
     if (newCards.length === 0) return;
+    const tempIds = new Set(newCards.map((c) => c.id));
+
     setDecks((prev) =>
       prev.map((deck) => {
         if (deck.id !== deckId) return deck;
@@ -176,6 +300,23 @@ export function App() {
         };
       }),
     );
+
+    if (authUser) {
+      void addCardsToDeckInSupabase(authUser.id, deckId, newCards).then(({ cards, error }) => {
+        if (error) {
+          showToast('error', `Could not save cards: ${error}`);
+          return;
+        }
+        if (cards.length === 0) return;
+        setDecks((prev) =>
+          prev.map((deck) => {
+            if (deck.id !== deckId) return deck;
+            const remaining = deck.cards.filter((c) => !tempIds.has(c.id));
+            return { ...deck, cards: [...cards, ...remaining] };
+          }),
+        );
+      });
+    }
   };
 
   const handleUpdateCard = (deckId: string, updatedCard: Flashcard) => {
@@ -207,6 +348,12 @@ export function App() {
         };
       }),
     );
+
+    if (authUser) {
+      void updateCardInSupabase(authUser.id, updatedCard).then(({ error }) => {
+        if (error) showToast('error', `Could not update card: ${error}`);
+      });
+    }
   };
 
   const showToast = (tone: ToastMessage['tone'], message: string) => {
@@ -214,6 +361,22 @@ export function App() {
   };
 
   const handleConfirmUnlockGame = (game: LearnGameMeta) => {
+    if (authUser) {
+      void unlockGameInSupabase(game).then(async (res) => {
+        if (!res.success) {
+          showToast('error', res.error ?? 'Could not unlock game.');
+          return;
+        }
+        const refreshed = await fetchUserWalletFromSupabase(authUser.id);
+        if (refreshed.wallet) {
+          setWallet(refreshed.wallet);
+        }
+        setUnlockModalGame(null);
+        showToast('success', `${game.title} unlocked permanently! Ready to play.`);
+      });
+      return;
+    }
+
     const attempt = unlockGameAtomically(wallet, game);
     if (!attempt.success) {
       showToast('error', attempt.error ?? 'Could not unlock game.');
@@ -262,6 +425,17 @@ export function App() {
       };
     });
 
+    if (authUser) {
+      void recordStudySessionInSupabase(authUser.id, result, sessionId, todayKey);
+      void awardSessionCoinsInSupabase(result, sessionId).then(async (serverReward) => {
+        if (serverReward.error) return;
+        const refreshed = await fetchUserWalletFromSupabase(authUser.id);
+        if (refreshed.wallet) {
+          setWallet(refreshed.wallet);
+        }
+      });
+    }
+
     return reward.coinsAwarded;
   };
 
@@ -269,6 +443,9 @@ export function App() {
     setAppSettings((prev) => {
       const next = updater(prev);
       saveAppSettings(stats.userName, next);
+      if (authUser) {
+        void upsertSettingsInSupabase(authUser.id, next);
+      }
       return next;
     });
   };
@@ -284,10 +461,20 @@ export function App() {
       saveAppSettings(data.userName, next);
       return next;
     });
+    if (authUser) {
+      void upsertProfileInSupabase(authUser.id, {
+        displayName: data.userName,
+        email: data.email,
+        avatarUrl: data.avatarDataUrl,
+      });
+    }
     showToast('success', 'Profile updated successfully.');
   };
 
   const handleLogOut = () => {
+    void signOutCurrentUser();
+    setAuthUser(null);
+    setDecks(INITIAL_DECKS);
     setIsSettingsOpen(false);
     setSelectedDeckId(null);
     setIsNotificationsOpen(false);
@@ -296,6 +483,8 @@ export function App() {
   };
 
   const handleDeleteAccount = () => {
+    void signOutCurrentUser();
+    setAuthUser(null);
     clearUserLocalData(stats.userName);
     setIsSettingsOpen(false);
     setSelectedDeckId(null);
@@ -317,6 +506,7 @@ export function App() {
   };
 
   const handleSaveSchedule = (draft: StudyScheduleDraft) => {
+    const tempId = draft.id ?? `sched-${Date.now()}`;
     setSchedules((prev) => {
       const next = draft.id
         ? prev.map((item) =>
@@ -333,8 +523,8 @@ export function App() {
         : [
             ...prev,
             {
-              id: `sched-${Date.now()}`,
-              userId: stats.userName,
+              id: tempId,
+              userId: authUser?.id ?? stats.userName,
               title: draft.title,
               date: draft.date,
               time: draft.time,
@@ -346,6 +536,18 @@ export function App() {
       saveStudySchedules(stats.userName, next);
       return next;
     });
+
+    if (authUser) {
+      void saveScheduleInSupabase(authUser.id, draft).then(({ schedule, error }) => {
+        if (error || !schedule) {
+          if (error) showToast('error', `Could not save schedule: ${error}`);
+          return;
+        }
+        setSchedules((prev) =>
+          prev.map((item) => (item.id === tempId ? schedule : item)),
+        );
+      });
+    }
   };
 
   const handleDeleteSchedule = (scheduleId: string) => {
@@ -354,6 +556,9 @@ export function App() {
       saveStudySchedules(stats.userName, next);
       return next;
     });
+    if (authUser) {
+      void deleteScheduleInSupabase(authUser.id, scheduleId);
+    }
   };
 
   const handleCompleteSchedule = (scheduleId: string) => {
@@ -364,10 +569,34 @@ export function App() {
       saveStudySchedules(stats.userName, next);
       return next;
     });
+    if (authUser) {
+      void updateScheduleStatusInSupabase(authUser.id, scheduleId, 'completed');
+    }
   };
 
   if (isInitialLoading) {
     return <LoadingScreen message="Loading your decks…" progress={initialProgress} />;
+  }
+
+  if (authView === 'landing') {
+    return (
+      <>
+        <LandingPage
+          onTryLiveDemo={() => {
+            setInitialProgress(25);
+            setIsInitialLoading(true);
+            setAuthView('app');
+          }}
+          onDownloadApk={() =>
+            showToast('success', 'Android APK download will be available when the mobile build is published.')
+          }
+          onInstallPwa={() =>
+            showToast('success', 'Use your browser menu ("Add to Home Screen") to install Aralcade GO.')
+          }
+        />
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </>
+    );
   }
 
   if (authView === 'onboarding') {

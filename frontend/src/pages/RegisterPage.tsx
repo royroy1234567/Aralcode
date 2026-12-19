@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { ChevronLeft, Lock, Mail, User } from 'lucide-react';
+import { ChevronLeft, Loader2, Lock, Mail, User } from 'lucide-react';
 import { AralcadeLogo } from '../components/common/AralcadeLogo';
 import { AuthField } from '../components/auth/AuthField';
 import { GoogleButton } from '../components/auth/GoogleButton';
+import { signInWithGoogle, signUpWithEmail } from '../services/authService';
 
 export interface RegisterPageProps {
   onBack: () => void;
   onRegister: (fullName: string) => void;
-  onGoogleContinue: () => void;
+  onGoogleContinue?: () => void;
   onGoToLogin: () => void;
 }
 
@@ -21,11 +22,51 @@ export function RegisterPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!agreedTerms) return;
+    setErrorMessage(null);
+    setConfirmationMessage(null);
+
+    if (!email.trim() || password.length < 6) {
+      setErrorMessage('Please enter a valid email and a password of at least 6 characters.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const result = await signUpWithEmail(fullName, email, password);
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
+    }
+
+    if (result.needsEmailConfirmation) {
+      setConfirmationMessage(
+        `Account created! Please check ${email.trim()} to confirm your email, then log in.`,
+      );
+      return;
+    }
+
     onRegister(fullName.trim());
+  };
+
+  const handleGoogleClick = async () => {
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    const result = await signInWithGoogle();
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
+    }
+    onGoogleContinue?.();
   };
 
   return (
@@ -53,6 +94,24 @@ export function RegisterPage({
             </p>
           </div>
 
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-xl border border-status-error/30 bg-status-error-soft px-3.5 py-2.5 text-xs font-bold text-status-error"
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          {confirmationMessage && (
+            <div
+              role="status"
+              className="rounded-xl border border-green-3 bg-green-2/60 px-3.5 py-2.5 text-xs font-bold text-green-8"
+            >
+              {confirmationMessage}
+            </div>
+          )}
+
           <AuthField
             label="Full name"
             type="text"
@@ -76,7 +135,7 @@ export function RegisterPage({
           <AuthField
             label="Password"
             type="password"
-            placeholder="At least 8 characters"
+            placeholder="At least 6 characters"
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -95,10 +154,17 @@ export function RegisterPage({
 
           <button
             type="submit"
-            disabled={!agreedTerms}
+            disabled={!agreedTerms || isSubmitting}
             className="w-full min-h-[52px] rounded-2xl bg-green-6 hover:bg-green-7 active:bg-green-8 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white text-base font-extrabold flex items-center justify-center gap-2 shadow-fab transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-6 focus-visible:ring-offset-2 focus-visible:ring-offset-green-1"
           >
-            Create Account
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Creating account…</span>
+              </>
+            ) : (
+              'Create Account'
+            )}
           </button>
 
           {/* Divider */}
@@ -108,7 +174,7 @@ export function RegisterPage({
             <span className="flex-1 h-px bg-border-subtle" />
           </div>
 
-          <GoogleButton onClick={onGoogleContinue} />
+          <GoogleButton onClick={handleGoogleClick} />
 
           {/* Footer link */}
           <div className="mt-auto pt-2 text-center text-sm font-semibold text-ink-secondary min-h-[44px] flex items-center justify-center gap-1.5">

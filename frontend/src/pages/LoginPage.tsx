@@ -1,15 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { ChevronLeft, Lock, Mail } from 'lucide-react';
+import { ChevronLeft, Loader2, Lock, Mail } from 'lucide-react';
 import { AralcadeLogo } from '../components/common/AralcadeLogo';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { AuthField } from '../components/auth/AuthField';
 import { GoogleButton } from '../components/auth/GoogleButton';
+import {
+  sendPasswordResetEmail,
+  signInWithEmail,
+  signInWithGoogle,
+} from '../services/authService';
 
 export interface LoginPageProps {
   onBack: () => void;
   onLogin: (email: string) => void;
-  onGoogleContinue: () => void;
+  onGoogleContinue?: () => void;
   onGoToRegister: () => void;
 }
 
@@ -21,17 +26,65 @@ export function LoginPage({
 }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    onLogin(email.trim());
+    setErrorMessage(null);
+
+    if (!email.trim() || !password) {
+      setErrorMessage('Please enter your email and password.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const result = await signInWithEmail(email, password);
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
+    }
+
+    onLogin(result.user?.email ?? email.trim());
   };
 
-  const handleResetSubmit = (e: FormEvent) => {
+  const handleGoogleClick = async () => {
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    const result = await signInWithGoogle();
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
+    }
+    onGoogleContinue?.();
+  };
+
+  const handleResetSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setResetError(null);
+    if (!resetEmail.trim()) {
+      setResetError('Please enter your email address.');
+      return;
+    }
+
+    setIsResetting(true);
+    const result = await sendPasswordResetEmail(resetEmail);
+    setIsResetting(false);
+
+    if (result.error) {
+      setResetError(result.error);
+      return;
+    }
     setResetSent(true);
   };
 
@@ -39,6 +92,7 @@ export function LoginPage({
     setIsForgotOpen(false);
     setResetSent(false);
     setResetEmail('');
+    setResetError(null);
   };
 
   return (
@@ -66,6 +120,15 @@ export function LoginPage({
             </p>
           </div>
 
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-xl border border-status-error/30 bg-status-error-soft px-3.5 py-2.5 text-xs font-bold text-status-error"
+            >
+              {errorMessage}
+            </div>
+          )}
+
           <AuthField
             label="Email"
             type="email"
@@ -91,6 +154,7 @@ export function LoginPage({
             onClick={() => {
               setResetEmail(email);
               setResetSent(false);
+              setResetError(null);
               setIsForgotOpen(true);
             }}
             className="self-end min-h-[44px] -mt-2.5 inline-flex items-center text-[13px] font-extrabold text-green-7 hover:text-green-8 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-6 rounded-lg px-1"
@@ -100,9 +164,17 @@ export function LoginPage({
 
           <button
             type="submit"
-            className="w-full min-h-[52px] rounded-2xl bg-green-6 hover:bg-green-7 active:bg-green-8 active:scale-[0.99] text-white text-base font-extrabold flex items-center justify-center gap-2 shadow-fab transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-6 focus-visible:ring-offset-2 focus-visible:ring-offset-green-1"
+            disabled={isSubmitting}
+            className="w-full min-h-[52px] rounded-2xl bg-green-6 hover:bg-green-7 active:bg-green-8 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white text-base font-extrabold flex items-center justify-center gap-2 shadow-fab transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-6 focus-visible:ring-offset-2 focus-visible:ring-offset-green-1"
           >
-            Log In
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Logging in…</span>
+              </>
+            ) : (
+              'Log In'
+            )}
           </button>
 
           {/* Divider */}
@@ -112,7 +184,7 @@ export function LoginPage({
             <span className="flex-1 h-px bg-border-subtle" />
           </div>
 
-          <GoogleButton onClick={onGoogleContinue} />
+          <GoogleButton onClick={handleGoogleClick} />
 
           {/* Footer link */}
           <div className="mt-auto pt-3 text-center text-sm font-semibold text-ink-secondary min-h-[44px] flex items-center justify-center gap-1.5">
@@ -128,22 +200,22 @@ export function LoginPage({
         </form>
       </div>
 
-      {/* Frontend-only Forgot Password Modal */}
+      {/* Password Reset Modal */}
       <Modal
         isOpen={isForgotOpen}
         onClose={handleCloseForgot}
         title="Reset password"
-        subtitle="Enter your email address and we’ll show a confirmation preview."
+        subtitle="Enter your email address and we’ll send you a reset link."
       >
         {resetSent ? (
           <div className="space-y-4 text-center py-2">
             <p className="text-sm font-extrabold text-ink-primary">
-              Reset link preview sent!
+              Reset link sent!
             </p>
             <p className="text-xs font-semibold text-ink-secondary">
-              {resetEmail.trim()
-                ? `If an account exists for ${resetEmail.trim()}, a password reset link would be sent there.`
-                : 'A password reset link would be sent to your email address.'}
+              Check your inbox at{' '}
+              <span className="font-extrabold text-ink-primary">{resetEmail.trim()}</span> to reset
+              your password.
             </p>
             <Button variant="primary" size="md" fullWidth onClick={handleCloseForgot}>
               Back to Log In
@@ -151,6 +223,14 @@ export function LoginPage({
           </div>
         ) : (
           <form onSubmit={handleResetSubmit} className="space-y-4">
+            {resetError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-status-error/30 bg-status-error-soft px-3 py-2 text-xs font-bold text-status-error"
+              >
+                {resetError}
+              </div>
+            )}
             <AuthField
               label="Email"
               type="email"
@@ -159,9 +239,14 @@ export function LoginPage({
               onChange={(e) => setResetEmail(e.target.value)}
               icon={<Mail className="w-5 h-5" />}
             />
-            <Button type="submit" variant="primary" size="md" fullWidth>
-              Send Reset Link
-            </Button>
+            <div className="flex gap-2.5 pt-1">
+              <Button variant="secondary" size="md" fullWidth onClick={handleCloseForgot}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" fullWidth disabled={isResetting}>
+                {isResetting ? 'Sending…' : 'Send Reset Link'}
+              </Button>
+            </div>
           </form>
         )}
       </Modal>
