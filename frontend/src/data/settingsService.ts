@@ -3,7 +3,7 @@ import type { AppSettings, ThemePreference } from '../types/settings';
 const SETTINGS_STORAGE_PREFIX = 'aralcade_settings_v1_';
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  email: 'alex@aralcade.app',
+  email: '',
   avatarDataUrl: null,
   theme: 'light',
   notifications: {

@@ -118,7 +118,7 @@ on conflict (game_id) do update set coin_price = excluded.coin_price;
 -- 4. User Wallets (read-only via RLS; mutated only by atomic RPCs)
 create table if not exists public.wallets (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  balance integer not null default 240 check (balance >= 0),
+  balance integer not null default 0 check (balance >= 0),
   daily_reward_date date not null default current_date,
   daily_reward_total integer not null default 0 check (daily_reward_total >= 0),
   updated_at timestamptz not null default now()
@@ -316,7 +316,7 @@ begin
     select balance into v_next_balance from public.wallets where user_id = v_uid;
     return jsonb_build_object(
       'coins_awarded', 0,
-      'balance', coalesce(v_next_balance, 240),
+      'balance', coalesce(v_next_balance, 0),
       'duplicate', true,
       'capped', false
     );

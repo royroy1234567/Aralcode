@@ -65,17 +65,7 @@ export function loadUserWallet(userId: string, initialBalance: number): UserCoin
     userId,
     balance: Math.max(0, initialBalance),
     unlockedGameIds: [...FREE_GAME_IDS],
-    transactions: [
-      {
-        id: 'tx-seed-1',
-        type: 'flashcard-review-reward',
-        amount: 20,
-        title: 'Flashcard Review Reward',
-        subtitle: 'Vocabulary Set 4 · 5 cards reviewed',
-        timestamp: new Date().toISOString(),
-        balanceAfter: Math.max(0, initialBalance),
-      },
-    ],
+    transactions: [],
     rewardedSessionIds: [],
     dailyRewardDate: today,
     dailyRewardTotal: 0,

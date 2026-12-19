@@ -71,7 +71,7 @@ export async function fetchUserWalletFromSupabase(
 
   const wallet: UserCoinWallet = {
     userId,
-    balance: walletRes.data?.balance ?? 240,
+    balance: walletRes.data?.balance ?? 0,
     unlockedGameIds: mergedUnlocks,
     transactions,
     rewardedSessionIds: [],

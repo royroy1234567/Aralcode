@@ -53,169 +53,13 @@ export function calculateCurrentStreak(
 }
 
 /**
- * Clearly identifiable mock study activity data anchored relative to today's date.
- * Replace with backend/API study history once available.
+ * Initial empty study activity map (hydrated from Supabase for signed-in users).
  */
-export function createMockStudyActivity(
-  today: Date = new Date(),
-): Record<string, StudyDayActivity> {
-  const presets: Array<{
-    offsetDays: number;
-    cardsReviewed: number;
-    cardsMastered: number;
-    decksStudied: string[];
-    durationMinutes: number;
-    sessionsCompleted: number;
-  }> = [
-    // Current 5-day consecutive streak ending today
-    {
-      offsetDays: 0,
-      cardsReviewed: 18,
-      cardsMastered: 6,
-      decksStudied: ['Vocabulary Set 4', 'Cell Division'],
-      durationMinutes: 22,
-      sessionsCompleted: 2,
-    },
-    {
-      offsetDays: -1,
-      cardsReviewed: 32,
-      cardsMastered: 11,
-      decksStudied: ['Cell Division', 'Organic Compounds'],
-      durationMinutes: 35,
-      sessionsCompleted: 3,
-    },
-    {
-      offsetDays: -2,
-      cardsReviewed: 24,
-      cardsMastered: 8,
-      decksStudied: ['World War II'],
-      durationMinutes: 26,
-      sessionsCompleted: 2,
-    },
-    {
-      offsetDays: -3,
-      cardsReviewed: 12,
-      cardsMastered: 4,
-      decksStudied: ['Vocabulary Set 4'],
-      durationMinutes: 14,
-      sessionsCompleted: 1,
-    },
-    {
-      offsetDays: -4,
-      cardsReviewed: 29,
-      cardsMastered: 10,
-      decksStudied: ['Organic Compounds', 'Cell Division'],
-      durationMinutes: 31,
-      sessionsCompleted: 2,
-    },
-    // Earlier study sessions in current & previous month
-    {
-      offsetDays: -7,
-      cardsReviewed: 20,
-      cardsMastered: 7,
-      decksStudied: ['World War II'],
-      durationMinutes: 19,
-      sessionsCompleted: 2,
-    },
-    {
-      offsetDays: -8,
-      cardsReviewed: 35,
-      cardsMastered: 14,
-      decksStudied: ['Vocabulary Set 4', 'Organic Compounds'],
-      durationMinutes: 40,
-      sessionsCompleted: 3,
-    },
-    {
-      offsetDays: -11,
-      cardsReviewed: 10,
-      cardsMastered: 3,
-      decksStudied: ['Cell Division'],
-      durationMinutes: 11,
-      sessionsCompleted: 1,
-    },
-    {
-      offsetDays: -14,
-      cardsReviewed: 26,
-      cardsMastered: 9,
-      decksStudied: ['Vocabulary Set 4'],
-      durationMinutes: 25,
-      sessionsCompleted: 2,
-    },
-    {
-      offsetDays: -18,
-      cardsReviewed: 15,
-      cardsMastered: 5,
-      decksStudied: ['World War II', 'Cell Division'],
-      durationMinutes: 18,
-      sessionsCompleted: 1,
-    },
-    {
-      offsetDays: -22,
-      cardsReviewed: 30,
-      cardsMastered: 12,
-      decksStudied: ['Organic Compounds'],
-      durationMinutes: 33,
-      sessionsCompleted: 3,
-    },
-    {
-      offsetDays: -27,
-      cardsReviewed: 14,
-      cardsMastered: 4,
-      decksStudied: ['Vocabulary Set 4'],
-      durationMinutes: 16,
-      sessionsCompleted: 1,
-    },
-    {
-      offsetDays: -33,
-      cardsReviewed: 28,
-      cardsMastered: 10,
-      decksStudied: ['Cell Division', 'World War II'],
-      durationMinutes: 29,
-      sessionsCompleted: 2,
-    },
-  ];
-
-  const map: Record<string, StudyDayActivity> = {};
-  for (const item of presets) {
-    const key = toDateKey(addDays(today, item.offsetDays));
-    map[key] = {
-      date: key,
-      cardsReviewed: item.cardsReviewed,
-      cardsMastered: item.cardsMastered,
-      decksStudied: item.decksStudied,
-      durationMinutes: item.durationMinutes,
-      sessionsCompleted: item.sessionsCompleted,
-    };
-  }
-  return map;
+export function createMockStudyActivity(): Record<string, StudyDayActivity> {
+  return {};
 }
 
-/**
- * Clearly identifiable mock notifications for UI development.
- */
-export const MOCK_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 'notif-1',
-    title: 'Keep your 5-day streak alive!',
-    message: 'Review 12 more cards today to complete your daily goal.',
-    timeAgo: '15m ago',
-    read: false,
-  },
-  {
-    id: 'notif-2',
-    title: 'Weakest deck ready for review',
-    message: 'Vocabulary Set 4 has 21 cards due and is at 20% mastery.',
-    timeAgo: '2h ago',
-    read: false,
-  },
-  {
-    id: 'notif-3',
-    title: 'Milestone reached',
-    message: 'You earned 240 study coins this week. Great consistency!',
-    timeAgo: 'Yesterday',
-    read: true,
-  },
-];
+export const MOCK_NOTIFICATIONS: AppNotification[] = [];
 
 const SCHEDULE_STORAGE_PREFIX = 'aralcade_study_schedules_v1_';
 
@@ -231,8 +75,7 @@ export function formatTimeLabel(time24: string): string {
 
 export function loadStudySchedules(
   userId: string,
-  decks: StudyDeck[],
-  today: Date = new Date(),
+  _decks: StudyDeck[],
 ): StudySchedule[] {
   const storageKey = `${SCHEDULE_STORAGE_PREFIX}${userId.toLowerCase()}`;
   try {
@@ -244,48 +87,10 @@ export function loadStudySchedules(
       }
     }
   } catch {
-    // Fall back to initial sample schedules if storage is unavailable
+    // Ignore storage errors
   }
 
-  const primaryDeck = decks[0];
-  const secondaryDeck = decks[2] ?? decks[0];
-  if (!primaryDeck) return [];
-
-  const initial: StudySchedule[] = [
-    {
-      id: 'sched-seed-1',
-      userId,
-      title: 'Evening Vocab Sprint',
-      date: toDateKey(today),
-      time: '19:30',
-      deckId: primaryDeck.id,
-      status: 'upcoming',
-      createdAt: today.toISOString(),
-    },
-    {
-      id: 'sched-seed-2',
-      userId,
-      title: 'Biology Quiz Prep',
-      date: toDateKey(addDays(today, 2)),
-      time: '17:00',
-      deckId: secondaryDeck.id,
-      status: 'upcoming',
-      createdAt: today.toISOString(),
-    },
-    {
-      id: 'sched-seed-3',
-      userId,
-      title: 'Quick Cell Review',
-      date: toDateKey(addDays(today, -1)),
-      time: '18:00',
-      deckId: secondaryDeck.id,
-      status: 'completed',
-      createdAt: addDays(today, -2).toISOString(),
-    },
-  ];
-
-  saveStudySchedules(userId, initial);
-  return initial;
+  return [];
 }
 
 export function saveStudySchedules(userId: string, schedules: StudySchedule[]): void {
